@@ -59,7 +59,15 @@
     - /opt/nanna-relay
     - /var/lib/nanna-relay
     - /var/lib/nanna-relay/.config
-    - /var/lib/nanna-relay/.config/babymonitor
+
+- name: Создать каталог данных, доступный на запись сервису
+  ansible.builtin.file:
+    path: /var/lib/nanna-relay/.config/babymonitor
+    state: directory
+    owner: nanna-relay
+    group: nanna-relay
+    mode: "0700"
+  notify: Перезапустить Nanna Relay
 
 - name: Установить JAR Nanna Relay
   ansible.builtin.copy:
