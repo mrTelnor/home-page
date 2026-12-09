@@ -1,0 +1,7 @@
+---
+- name: Настроить Nanna Relay
+  hosts: homepage
+  become: true
+  roles:
+    - role: nanna_relay
+      tags: [nanna_relay]

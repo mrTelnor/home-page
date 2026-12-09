@@ -1,0 +1,5 @@
+---
+nanna_relay_version: "5.4.39"
+nanna_relay_host: baby-monitor.telnor.ru
+nanna_relay_jar_src: >-
+  {{ lookup('ansible.builtin.env', 'HOME') }}/nanna-baby-monitor/appRelay/build/compose/jars/org.vpilo.babymonitor.relay-linux-x64-{{ nanna_relay_version }}.jar

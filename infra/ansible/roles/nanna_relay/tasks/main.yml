@@ -1,0 +1,108 @@
+---
+- name: Проверить параметры relay
+  ansible.builtin.assert:
+    that:
+      - nanna_relay_host is match('^[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?$')
+      - (nanna_relay_jar_sha256 | default('')) is match('^[0-9a-f]{64}$')
+    fail_msg: Проверь nanna_relay_host и задай nanna_relay_jar_sha256 для доверенной сборки.
+
+- name: Проверить пароль relay из Vault
+  ansible.builtin.assert:
+    that:
+      - (vault_nanna_relay_passphrase | default('')) is match('^\\S+\\Z')
+    fail_msg: Задай vault_nanna_relay_passphrase в Ansible Vault.
+  no_log: true
+
+- name: Вычислить SHA-256 исходного JAR на машине запуска Ansible
+  ansible.builtin.stat:
+    path: "{{ nanna_relay_jar_src }}"
+    checksum_algorithm: sha256
+  delegate_to: localhost
+  become: false
+  register: nanna_relay_local_jar
+
+- name: Проверить контрольную сумму JAR до изменений на ВМ
+  ansible.builtin.assert:
+    that:
+      - (nanna_relay_local_jar.stat.checksum | default('')) == nanna_relay_jar_sha256
+    fail_msg: "JAR отсутствует или SHA-256 не совпадает: {{ nanna_relay_jar_src }}"
+
+- name: Установить Java 21
+  ansible.builtin.apt:
+    name: openjdk-21-jre-headless
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Создать системную группу Nanna Relay
+  ansible.builtin.group:
+    name: nanna-relay
+    system: true
+
+- name: Создать системного пользователя Nanna Relay
+  ansible.builtin.user:
+    name: nanna-relay
+    group: nanna-relay
+    system: true
+    home: /var/lib/nanna-relay
+    create_home: false
+    shell: /usr/sbin/nologin
+
+- name: Создать каталоги сервиса
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: nanna-relay
+    mode: "0750"
+  loop:
+    - /opt/nanna-relay
+    - /var/lib/nanna-relay
+    - /var/lib/nanna-relay/.config
+    - /var/lib/nanna-relay/.config/babymonitor
+
+- name: Установить JAR Nanna Relay
+  ansible.builtin.copy:
+    src: "{{ nanna_relay_jar_src }}"
+    dest: /opt/nanna-relay/babymonitor-relay.jar
+    owner: root
+    group: nanna-relay
+    mode: "0640"
+  notify: Перезапустить Nanna Relay
+
+- name: Установить конфигурацию Nanna Relay
+  ansible.builtin.template:
+    src: relay.conf.j2
+    dest: /var/lib/nanna-relay/.config/babymonitor/relay.conf
+    owner: nanna-relay
+    group: nanna-relay
+    mode: "0600"
+  no_log: true
+  diff: false
+  notify: Перезапустить Nanna Relay
+
+- name: Установить unit Nanna Relay
+  ansible.builtin.copy:
+    src: nanna-relay.service
+    dest: /etc/systemd/system/nanna-relay.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Перезапустить Nanna Relay
+
+- name: Применить изменения сервиса
+  ansible.builtin.meta: flush_handlers
+
+- name: Включить автозапуск Nanna Relay
+  ansible.builtin.systemd_service:
+    name: nanna-relay.service
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+
+- name: Проверить локальный порт Nanna Relay
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 47814
+    timeout: 20
+  when: not ansible_check_mode

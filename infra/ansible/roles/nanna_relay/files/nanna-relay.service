@@ -1,0 +1,16 @@
+[Unit]
+Description=Nanna Baby Monitor Relay
+After=network.target
+
+[Service]
+User=nanna-relay
+Group=nanna-relay
+WorkingDirectory=/var/lib/nanna-relay
+Environment=XDG_CONFIG_HOME=/var/lib/nanna-relay/.config
+ExecStart=/usr/lib/jvm/java-21-openjdk-amd64/bin/java -jar /opt/nanna-relay/babymonitor-relay.jar
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

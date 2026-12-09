@@ -1,0 +1,7 @@
+---
+- name: Перезапустить Nanna Relay
+  ansible.builtin.systemd_service:
+    name: nanna-relay.service
+    daemon_reload: true
+    state: restarted
+  when: not ansible_check_mode
