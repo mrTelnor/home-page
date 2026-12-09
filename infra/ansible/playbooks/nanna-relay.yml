@@ -5,3 +5,10 @@
   roles:
     - role: nanna_relay
       tags: [nanna_relay]
+
+  tasks:
+    - name: Открыть публичный порт Nanna Relay
+      ansible.builtin.import_role:
+        name: firewalld
+        tasks_from: nanna-relay.yml
+      tags: [never, nanna_relay_public]

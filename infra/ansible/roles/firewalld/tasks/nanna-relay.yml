@@ -1,0 +1,7 @@
+---
+- name: Разрешить входящие подключения к Nanna Relay
+  ansible.posix.firewalld:
+    port: 47814/tcp
+    permanent: true
+    immediate: true
+    state: enabled
